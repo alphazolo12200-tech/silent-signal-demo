@@ -1,0 +1,261 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Silent Signal – Free Demo (Acts I–II)</title><meta name="description" content="Free playable demo of Silent Signal, a 3D first-person sci-fi campaign about a crashed alien ship. Plays in your browser.">
+<style>
+:root{--bg:#05080d;--fg:#d6f2ff;--ac:#38e8ff}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif;overflow:hidden;touch-action:none}
+canvas{display:block}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 0 6px #000}
+#obj{position:absolute;top:calc(12px + env(safe-area-inset-top,0px));left:16px;color:var(--ac);font-weight:600;max-width:60%}
+#msg{position:absolute;top:56px;left:50%;transform:translateX(-50%);max-width:80%;text-align:center;background:#000b;padding:6px 14px;border-left:3px solid var(--ac);opacity:0;transition:opacity .4s}
+#pr{position:absolute;bottom:36%;width:100%;text-align:center;color:#ffe066}
+#bars{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:16px;display:grid;gap:5px}.b{width:170px;height:8px;background:#1a2a36}.b i{display:block;height:100%;width:100%}
+#hp{background:#3ddc84}#ht{background:#ff9d3c}#st{font-size:12px}
+#boss{position:absolute;top:92px;left:25%;width:50%;height:10px;background:#300;display:none}#bh{display:block;height:100%;background:#ff3c5a;width:100%}
+#xh{position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px;border:2px solid #fff9;border-radius:50%}
+#dm{position:fixed;inset:0;background:radial-gradient(transparent 40%,#f00);opacity:0;pointer-events:none}
+#ov{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;overflow:auto}
+#ov div{max-width:600px}h1{letter-spacing:.3em;color:var(--ac);margin:0 0 8px}p{line-height:1.5;margin:8px 0}
+button{background:var(--ac);border:0;padding:14px 28px;font-weight:700;cursor:pointer;margin-top:10px;font-size:15px}
+#tc{display:none;position:fixed;inset:0;pointer-events:none}.tb{position:absolute;pointer-events:auto;width:62px;height:62px;border-radius:50%;background:#38e8ff44;border:2px solid #38e8ffaa;color:#fff;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+</style></head><body>
+<div id="hud"><div id="obj"></div><div id="msg"></div><div id="pr"></div><div id="boss"><i id="bh"></i></div><div id="xh"></div>
+<div id="bars"><div class="b"><i id="hp"></i></div><div class="b"><i id="ht"></i></div><div id="st"></div></div></div><div id="dm"></div>
+<div id="tc"><div class="tb" data-a="f" style="right:22px;bottom:90px;width:84px;height:84px">FIRE</div><div class="tb" data-a="d" style="right:116px;bottom:40px">DASH</div><div class="tb" data-a="p" style="right:22px;bottom:190px">PULSE</div><div class="tb" data-a="u" style="right:116px;bottom:150px">USE</div><div class="tb" data-a="w" style="right:200px;bottom:90px">GUN</div></div>
+<div id="ov"><div><h1>SILENT SIGNAL</h1><p><b>FREE DEMO</b> · Acts I–II</p><p id="story">03:12. Something the size of a stadium fell into the Marrow Basin and the whole sky went quiet. You are Commander Vale, leading Team Halo: Reyes (tech), Okafor (medic) and Singh (pilot). Find out what crashed, and what is still awake inside it.</p>
+<p><b>WASD</b> move · <b>Mouse</b> aim (hold a button if the cursor isn’t captured) · <b>Click</b> fire · <b>1/2/3</b> weapons · <b>Shift</b> dash · <b>Q</b> shock pulse · <b>E</b> interact · <b>L</b> logs<br>Touch: left thumb moves, right thumb looks, use the buttons.</p><button id="go">DEPLOY</button><p style="font-size:11px;opacity:.7">© 2026 alphazolozyro. All rights reserved. Demo build for evaluation only.</p></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,R=Math.random,$=id=>document.getElementById(id),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const ren=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+ren.setPixelRatio(Math.min(devicePixelRatio,1.5));ren.setSize(innerWidth,innerHeight);
+ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.15;
+ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFShadowMap;document.body.prepend(ren.domElement);
+const sc=new T.Scene();sc.background=new T.Color(0x070b14);sc.fog=new T.FogExp2(0x0c1626,.017);
+const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.1,300);cam.rotation.order='YXZ';sc.add(cam);
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();ren.setSize(innerWidth,innerHeight)});
+function ctex(k,rep){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+if(k=='rock'){x.fillStyle='#4a443c';x.fillRect(0,0,256,256);for(let i=0;i<260;i++){x.fillStyle='hsl(30,'+(5+R()*10)+'%,'+(15+R()*30)+'%)';x.globalAlpha=.18;x.beginPath();x.ellipse(R()*256,R()*256,6+R()*26,4+R()*16,R()*3,0,7);x.fill()}
+x.globalAlpha=.5;x.strokeStyle='#14110d';for(let i=0;i<14;i++){x.beginPath();let a=R()*256,b=R()*256;x.moveTo(a,b);for(let j=0;j<6;j++){a+=R()*40-20;b+=R()*40-20;x.lineTo(a,b)}x.stroke()}}
+else if(k=='mist'){const g=x.createRadialGradient(128,128,0,128,128,128);g.addColorStop(0,'rgba(150,190,230,.5)');g.addColorStop(1,'rgba(150,190,230,0)');x.fillStyle=g;x.fillRect(0,0,256,256)}
+else{x.fillStyle='#39424d';x.fillRect(0,0,256,256);for(let i=0;i<500;i++){x.fillStyle=R()<.5?'#fff':'#000';x.globalAlpha=.05;x.fillRect(0,R()*256,256,1+R()*2)}
+x.globalAlpha=.8;x.strokeStyle='#10151a';x.lineWidth=4;x.strokeRect(2,2,252,252);x.beginPath();x.moveTo(128,0);x.lineTo(128,256);x.moveTo(0,128);x.lineTo(256,128);x.stroke();x.fillStyle='#8a9aaa';for(const[a,b]of[[12,12],[244,12],[12,244],[244,244],[116,116],[140,140]]){x.beginPath();x.arc(a,b,3,0,7);x.fill()}}
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);t.encoding=T.sRGBEncoding;t.anisotropy=4;return t}
+const M=(c,r,m,e,ec)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,emissive:ec||0,emissiveIntensity:e||0});
+const rockT=ctex('rock',1),rockM=new T.MeshStandardMaterial({map:rockT,bumpMap:rockT,bumpScale:1.5,roughness:1}),
+ hullM=new T.MeshStandardMaterial({map:ctex('metal',2),roughness:.35,metalness:.9}),wallM=new T.MeshStandardMaterial({map:ctex('metal',5),roughness:.35,metalness:.9});
+sc.add(new T.HemisphereLight(0x6a8cff,0x203040,.8));
+const moon=new T.DirectionalLight(0x9db8ff,1);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);const sh=moon.shadow.camera;sh.left=sh.bottom=-38;sh.right=sh.top=38;sh.far=160;sc.add(moon,moon.target);
+const stg=new T.BufferGeometry(),sp=[];for(let i=0;i<700;i++){const v=new T.Vector3(R()-.5,R()*.5+.05,R()-.5).normalize().multiplyScalar(250);sp.push(v.x,v.y,v.z)}
+stg.setAttribute('position',new T.Float32BufferAttribute(sp,3));sc.add(new T.Points(stg,new T.PointsMaterial({size:1.5,sizeAttenuation:false,fog:false})));
+const gT=ctex('rock',45),gnd=new T.Mesh(new T.PlaneGeometry(200,320),new T.MeshStandardMaterial({map:gT,bumpMap:gT,bumpScale:2,roughness:1}));gnd.rotation.x=-Math.PI/2;gnd.position.z=-60;gnd.receiveShadow=true;sc.add(gnd);
+const flr=new T.Mesh(new T.PlaneGeometry(92,80),new T.MeshStandardMaterial({map:ctex('metal',12),roughness:.3,metalness:.85}));flr.rotation.x=-Math.PI/2;flr.position.set(0,.02,-102);flr.receiveShadow=true;sc.add(flr);
+// volumetric-style low mist
+const mistT=ctex('mist',1),mists=[];for(let i=0;i<6;i++){const m=new T.Mesh(new T.PlaneGeometry(70,70),new T.MeshBasicMaterial({map:mistT,transparent:true,opacity:.35,depthWrite:false,color:0x8fb0d8}));m.rotation.x=-Math.PI/2;m.position.set(R()*60-30,.6+i*.35,-R()*130+20);sc.add(m);mists.push(m)}
+const cols=[];function rock(x,z,s){const m=new T.Mesh(new T.DodecahedronGeometry(1,1),rockM);m.scale.set(s*(1+R()*.5),s*(.6+R()*.5),s*(1+R()*.5));m.position.set(x,s*.3,z);m.rotation.y=R()*6;m.castShadow=m.receiveShadow=true;sc.add(m);cols.push({x,z,r:s*1.1})}
+for(let i=0;i<40;i++){const x=R()*84-42,z=R()*90-45;if(Math.abs(x)<5&&z>20)continue;rock(x,z+10,.8+R()*2.4)}
+// crystals (ambient)
+const amb=[];for(let i=0;i<8;i++){const m=new T.Mesh(new T.CylinderGeometry(0,.6,2.6,6),M(0x103040,.1,.2,1.2,[0x38e8ff,0xb060ff,0xffa020][i%3]));m.position.set(R()*70-35,1.2,R()*80-40);m.rotation.z=R()*.4-.2;sc.add(m);amb.push(m)}
+// wreck
+const wr=new T.Group(),wb=new T.Mesh(new T.CylinderGeometry(3,3.6,14,24),hullM);wb.rotation.z=1.2;wr.add(wb);
+const wd=new T.Mesh(new T.SphereGeometry(3.2,24,16),hullM);wd.position.set(-6.5,2.2,0);wr.add(wd);
+const wt=new T.Mesh(new T.TorusGeometry(3.4,.25,10,32),M(0x111,.4,.5,2,0x38e8ff));wt.position.set(-2,1,0);wt.rotation.y=1.2;wr.add(wt);
+wr.traverse(o=>o.castShadow=true);wr.position.set(20,1.6,12);sc.add(wr);cols.push({x:20,z:12,r:6});
+const fireL=new T.PointLight(0xff7a2a,2,40);fireL.position.set(16,3,12);sc.add(fireL);
+const fb=new T.Mesh(new T.SphereGeometry(.8,10,8),M(0xff6a1a,1,0,3,0xff6a1a));fb.position.copy(fireL.position);sc.add(fb);
+// walls + doors
+const doors=[];function wall(z,w){[-1,1].forEach(s=>{const b=new T.Mesh(new T.BoxGeometry(41,14,2),wallM);b.position.set(s*24.5,7,z);b.castShadow=b.receiveShadow=true;sc.add(b)});
+const d=new T.Mesh(new T.BoxGeometry(8.4,14,1.6),M(0x223,.3,.9,.6,0x38e8ff));d.position.set(0,7,z);sc.add(d);const r=new T.Mesh(new T.TorusGeometry(5.5,.3,10,40),M(0x111,.4,.5,2,0x38e8ff));r.position.set(0,7,z+1);sc.add(r);doors.push({d,z,open:0,r});return d}
+wall(-62);wall(-106);
+for(let i=-5;i<=5;i++){if(Math.abs(i)<1)continue;const c=new T.Mesh(new T.CylinderGeometry(.6,.9,14,16),hullM);c.position.set(i*8,7,-60.6);c.castShadow=true;sc.add(c)}
+const gl=new T.PointLight(0x38e8ff,1.2,30);gl.position.set(0,6,-58);sc.add(gl);
+for(let i=0;i<10;i++){const x=(i%2?1:-1)*(10+R()*20),z=-72-i*3.4;const p=new T.Mesh(new T.CylinderGeometry(1,1.2,12,20),hullM);p.position.set(x,6,z);p.castShadow=true;sc.add(p);
+const s=new T.Mesh(new T.CylinderGeometry(1.05,1.05,.5,20),M(0,.5,0,2.5,0x38e8ff));s.position.set(x,5+R()*3,z);sc.add(s);cols.push({x,z,r:1.3})}
+// pylons
+const PC=[0xff3040,0x30ff70,0x3080ff,0xffd030],PN=['RED','GREEN','BLUE','YELLOW'],pylons=[];
+[1,3,0,2].forEach((c,i)=>{const g=new T.Group(),x=-9+i*6;g.add(new T.Mesh(new T.CylinderGeometry(.5,.8,2.4,16),hullM));
+const o=new T.Mesh(new T.SphereGeometry(.55,20,16),M(PC[c],.2,.2,.25,PC[c]));o.position.y=1.7;g.add(o);g.position.set(x,1.2,-50);g.traverse(q=>q.castShadow=true);sc.add(g);pylons.push({g,o,c,x,z:-50})});
+// resonance crystals (puzzle 2, with lights)
+const CC=[0x38e8ff,0xff40d0,0xffa020],CN=['CYAN','MAGENTA','AMBER'],crys=[];
+CC.forEach((c,i)=>{const g=new T.Group();g.add(new T.Mesh(new T.CylinderGeometry(0,1,3.6,6),M(0x101820,.1,.3,1.4,c)));g.position.set(-10+i*10,1.8,-98);const l=new T.PointLight(c,.8,26);l.position.set(g.position.x,3,-98);sc.add(g,l);crys.push({g,l,c,x:g.position.x})});
+// shards
+const shards=[];[[-14,15],[16,-14],[-8,-38]].forEach(([x,z],i)=>{const g=new T.Group();g.add(new T.Mesh(new T.SphereGeometry(.4,16,12),M(0x38e8ff,.1,.3,2.5,0x38e8ff)));
+const b=new T.Mesh(new T.CylinderGeometry(.15,.15,40,8),new T.MeshBasicMaterial({color:0x38e8ff,transparent:true,opacity:.18,fog:false}));b.position.y=20;g.add(b);g.position.set(x,1.2,z);sc.add(g);shards.push({g,x,z,id:i,got:0})});
+// guns
+const gun=new T.Group(),mz=new T.Object3D();mz.position.set(.26,-.2,-1.25);cam.add(mz);
+const gm=M(0x1b2128,.3,.9);function ga(c){return M(c,.3,.2,1.6,c)}
+function cyl(r1,r2,l,m,x,y,z,p){const c=new T.Mesh(new T.CylinderGeometry(r1,r2,l,16),m);c.position.set(x,y,z);c.rotation.x=Math.PI/2;p.add(c)}
+function sph(r,m,x,y,z,p){const s=new T.Mesh(new T.SphereGeometry(r,16,12),m);s.position.set(x,y,z);p.add(s)}
+const guns=[new T.Group(),new T.Group(),new T.Group()];guns.forEach(g=>gun.add(g));
+cyl(.035,.035,.9,gm,0,0,-.35,guns[0]);cyl(.07,.06,.5,gm,0,-.01,.05,guns[0]);sph(.06,ga(0x38e8ff),0,0,-.1,guns[0]);cyl(.045,.045,.2,ga(0x38e8ff),0,.06,-.1,guns[0]);
+cyl(.06,.06,.7,gm,0,0,-.25,guns[1]);cyl(.045,.045,.65,gm,0,-.07,-.25,guns[1]);cyl(.08,.07,.45,gm,0,-.01,.12,guns[1]);sph(.09,ga(0xffa030),0,.02,-.45,guns[1]);
+cyl(.025,.025,1.2,gm,0,0,-.5,guns[2]);cyl(.06,.05,.4,gm,0,-.01,.1,guns[2]);for(let i=0;i<3;i++){const t=new T.Mesh(new T.TorusGeometry(.06,.015,8,16),ga(0xff40d0));t.position.set(0,0,-.3-i*.25);guns[2].add(t)}sph(.05,ga(0xff40d0),0,.0,.0,guns[2]);
+gun.position.set(.26,-.25,-.55);cam.add(gun);
+const flash=new T.Mesh(new T.SphereGeometry(.14,10,8),new T.MeshBasicMaterial({color:0xaaffff}));flash.visible=false;mz.add(flash);
+const flashL=new T.PointLight(0x80ffff,0,14);sc.add(flashL);
+const BL=[0,1,2].map(()=>{const l=new T.PointLight(0xff3050,0,12);sc.add(l);return l});
+// particles
+const NP=500,pp=new Float32Array(NP*3),pc=new Float32Array(NP*3),pv=new Float32Array(NP*3),pl=new Float32Array(NP),pcol=new Float32Array(NP*3);let pix=0;
+const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(pp,3));pg.setAttribute('color',new T.BufferAttribute(pc,3));
+const ps=new T.Points(pg,new T.PointsMaterial({size:.45,vertexColors:true,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));ps.frustumCulled=false;sc.add(ps);
+function burst(p,col,n,s){const c=new T.Color(col);for(let k=0;k<n;k++){const i=pix++%NP,d=new T.Vector3(R()-.5,R()-.3,R()-.5).normalize().multiplyScalar(s*(.3+R()));pp[i*3]=p.x;pp[i*3+1]=p.y;pp[i*3+2]=p.z;pv[i*3]=d.x;pv[i*3+1]=d.y;pv[i*3+2]=d.z;pl[i]=.5+R()*.7;pcol[i*3]=c.r;pcol[i*3+1]=c.g;pcol[i*3+2]=c.b}}
+// audio
+let ac,nb;function AC(){return ac=ac||new(window.AudioContext||window.webkitAudioContext)()}
+function tone(ty,f0,f1,d,v){try{const a=AC(),o=a.createOscillator(),g=a.createGain(),t=a.currentTime;o.type=ty;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function noise(d,f,v){try{const a=AC();if(!nb){nb=a.createBuffer(1,a.sampleRate,a.sampleRate);const D=nb.getChannelData(0);for(let i=0;i<D.length;i++)D[i]=R()*2-1}const s=a.createBufferSource(),fi=a.createBiquadFilter(),g=a.createGain(),t=a.currentTime;s.buffer=nb;fi.type='lowpass';fi.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(fi).connect(g).connect(a.destination);s.start(t,0,d)}catch(e){}}
+function roar(){tone('sawtooth',110,35,1.4,.14);tone('square',70,25,1.6,.08);noise(1.2,500,.14)}
+function ambient(){try{const a=AC(),g=a.createGain();g.gain.value=.035;g.connect(a.destination);[55,82.5,110.7].forEach(f=>{const o=a.createOscillator();o.frequency.value=f;o.connect(g);o.start()});const l=a.createOscillator(),lg=a.createGain();l.frequency.value=.2;lg.gain.value=.02;l.connect(lg).connect(g.gain);l.start()}catch(e){}}
+// state
+const P=new T.Vector3(0,0,30),vel=new T.Vector3(),cp=new T.Vector3(0,0,30);
+let yaw=0,pitch=0,hp=100,heat=0,over=0,cw=0,nextS=0,tm=0,rec=0,pcd=0,dcd=0,firing=0,started=0,ended=0,ch=0,bobT=0,fl2=0,got=0,prog=0,inner=0,sent=0,cprog=0,bossOn=0,shake=0,lastStep=0,drag=0,jx=0,jy=0;
+const SEQ=[2,0,1],LOGS=[],W=[{rate:.11,heat:4.5,dmg:14,pel:1,spr:.006,c:0x60ffff,n:'ARC-RIFLE'},{rate:.8,heat:32,dmg:10,pel:8,spr:.09,c:0xffb060,n:'SCATTER COIL'},{rate:1.3,heat:50,dmg:90,pel:1,spr:0,c:0xff60e0,n:'RAIL LANCE',pierce:1}];
+const enemies=[],bolts=[],fx=[],picks=[],keys={};
+let mt;function say(w,t,ms){const m=$('msg');m.innerHTML='<b>'+w+':</b> '+t;m.style.opacity=1;clearTimeout(mt);mt=setTimeout(()=>m.style.opacity=0,ms||5500)}
+let mi=1;function obj(t){$('obj').textContent='OBJECTIVE '+mi+'/8 (DEMO): '+t}obj('Approach the crash site');
+function spawn(type,x,z){const g=new T.Group();let r,h,y,boss=0;
+if(type=='reaver'){boss=1;r=2.6;h=500;y=2.6;g.add(new T.Mesh(new T.SphereGeometry(1.7,24,18),hullM));g.add(new T.Mesh(new T.SphereGeometry(.8,16,12),M(0xff6a20,.2,0,2.5,0xff6a20)));[-1,1].forEach(s=>{const sh=new T.Mesh(new T.SphereGeometry(.9,16,12),hullM);sh.position.set(s*2,.8,0);g.add(sh);const a=new T.Mesh(new T.CylinderGeometry(.3,.4,2.2,12),hullM);a.rotation.x=Math.PI/2;a.position.set(s*2.1,.2,1.2);g.add(a);const tp=new T.Mesh(new T.SphereGeometry(.3,12,10),M(0xff6a20,.2,0,3,0xff6a20));tp.position.set(s*2.1,.2,2.4);g.add(tp);const hn=new T.Mesh(new T.CylinderGeometry(0,.25,1.4,8),hullM);hn.position.set(s*.9,1.9,.2);hn.rotation.z=-s*.4;g.add(hn)})}else if(type=='wraith'){boss=1;r=1.7;h=320;y=2.2;g.add(new T.Mesh(new T.SphereGeometry(1.2,20,16),M(0x1a1030,.2,.9,.8,0xb050ff)));[0,1].forEach(i=>{const t=new T.Mesh(new T.TorusGeometry(1.9,.1,8,40),M(0,.3,0,2.5,0xb050ff));t.rotation.x=i?1.4:.2;g.add(t)})}
+if(r){}else if(type=='boss'){boss=1;r=3.4;h=900;y=4.5;g.add(new T.Mesh(new T.SphereGeometry(3,32,24),hullM));g.add(new T.Mesh(new T.SphereGeometry(1.7,24,18),M(0xff2040,.2,.2,2.2,0xff2040)));[0,1].forEach(i=>{const t=new T.Mesh(new T.TorusGeometry(3.8,.2,10,48),hullM);t.rotation.x=i?1.2:.3;t.userData.s=i?1:-1.4;g.add(t)})}
+else if(type=='sentinel'){boss=1;r=2.4;h=380;y=3.2;g.add(new T.Mesh(new T.SphereGeometry(1.8,24,18),hullM));const t=new T.Mesh(new T.TorusGeometry(2.4,.15,8,40),M(0,.4,0,2.5,0x38a8ff));t.rotation.x=Math.PI/2;g.add(t);[-1,1].forEach(s=>{const a=new T.Mesh(new T.CylinderGeometry(.2,.3,2.4,12),gm);a.position.set(s*2.3,0,0);a.rotation.z=s*.5;g.add(a)});const e=new T.Mesh(new T.SphereGeometry(.6,16,12),M(0x38a8ff,.2,0,2.5,0x38a8ff));e.position.z=1.5;g.add(e)}
+else if(type=='drone'){r=.95;h=40;y=2.4;g.add(new T.Mesh(new T.SphereGeometry(.7,20,16),hullM));const t=new T.Mesh(new T.TorusGeometry(.95,.07,8,28),M(0,.4,0,2,0xff3050));t.rotation.x=Math.PI/2;g.add(t);const e=new T.Mesh(new T.SphereGeometry(.28,12,10),M(0xff3050,.2,0,2.5,0xff3050));e.position.z=.55;g.add(e)}
+else{r=1.2;h=90;y=1.4;g.add(new T.Mesh(new T.CylinderGeometry(.55,.8,2.2,16),hullM));const hd=new T.Mesh(new T.SphereGeometry(.5,16,12),gm);hd.position.y=1.5;g.add(hd);const e=new T.Mesh(new T.SphereGeometry(.2,12,10),M(0xff9020,.2,0,2.5,0xff9020));e.position.set(0,1.55,.4);g.add(e)}
+deco(g,type);g.traverse(o=>o.castShadow=true);g.position.set(x,y,z);sc.add(g);enemies.push({g,type,r,hp:h,max:h,y,t:0,ph:R()*6,cd:1+R()*2,stun:0,boss,p2:0,p3:0});if(boss){$('boss').style.display='block';roar()}}
+const bg=new T.SphereGeometry(.28,8,6),bmat=new T.MeshBasicMaterial({color:0xff6080});
+function bolt(o,d,s){const m=new T.Mesh(bg,bmat);m.position.copy(o);sc.add(m);bolts.push({m,v:d.multiplyScalar(s||20),l:4})}
+function boom(p,s,c){burst(p,c||0xffa040,s>5?90:40,s*3);const m=new T.Mesh(new T.SphereGeometry(1,12,8),new T.MeshBasicMaterial({color:c||0xffb060,transparent:true,opacity:.8}));m.position.copy(p);sc.add(m);fx.push({m,s,l:.35,t:.35});noise(.5,900,.12)}
+function tracer(a,b,c){const l=new T.Line(new T.BufferGeometry().setFromPoints([a,b]),new T.LineBasicMaterial({color:c}));sc.add(l);fx.push({m:l,l:.06,t:.06,line:1})}
+function hurt(e,d){e.hp-=d;e.g.scale.setScalar(1.12);burst(e.g.position,0xff8040,6,5);$('xh').style.borderColor='#f55';setTimeout(()=>$('xh').style.borderColor='#fff9',90);
+if(e.hp<=0){sc.remove(e.g);enemies.splice(enemies.indexOf(e),1);boom(e.g.position,e.boss?7:2.2);if(R()<.35&&!e.boss){const m=new T.Mesh(new T.SphereGeometry(.3,12,10),M(0x30ff80,.2,0,2.5,0x30ff80));m.position.set(e.g.position.x,.6,e.g.position.z);sc.add(m);picks.push(m)}
+if(e.type=='sentinel'){demoEnd()}if(0){ch=4;mi=9;cp.set(0,0,-92);obj('Tune the resonance crystals (shoot them in the right order – press L for logs)');LOGS.push('LOG 4 – “The lock hums in a chord: AMBER first, then CYAN, then MAGENTA.”');say('Reyes','Sentinel down! The inner lock is a resonance puzzle – I decoded a log: press L to read it.',8000)}
+if(e.type=='boss')finale()}}
+function dmg(n){hp-=n;shake=.25;$('dm').style.opacity=.7;tone('square',150,60,.15,.08);if(hp<=0){hp=100;P.copy(cp);vel.set(0,0,0);bolts.forEach(b=>sc.remove(b.m));bolts.length=0;say('Okafor','Medevac pulse delivered. Get up, Commander!')}}
+function shoot(){const w=W[cw];nextS=tm+w.rate;heat+=w.heat;if(heat>=100)over=1;
+if(cw==0)tone('sawtooth',950,110,.12,.05);else if(cw==1){noise(.25,1400,.18);tone('square',160,40,.2,.08)}else{tone('sine',1800,50,.6,.1);noise(.3,3000,.1)}
+rec=1;flash.visible=true;fl2=.05;flashL.intensity=3;flashL.color.setHex(w.c);flash.material.color.setHex(w.c);shake=Math.max(shake,cw==1?.12:.04);
+const o=cam.getWorldPosition(new T.Vector3()),mp=mz.getWorldPosition(new T.Vector3());
+for(let p=0;p<w.pel;p++){const d=new T.Vector3((R()-.5)*w.spr*(aim?.3:1),(R()-.5)*w.spr*(aim?.3:1),-1).applyQuaternion(cam.quaternion).normalize(),hits=[];let best=70;
+for(const e of enemies){const v=e.g.position.clone().sub(o),t=v.dot(d);if(t>0&&t<70&&v.lengthSq()-t*t<e.r*e.r)hits.push({e,t})}
+hits.sort((a,b)=>a.t-b.t);const hl=w.pierce?hits:hits.slice(0,1);if(!w.pierce&&hl[0])best=hl[0].t;
+let zc=-1;if(ch==4)for(let i=0;i<3;i++){const v=new T.Vector3(crys[i].x,2,-98).sub(o),t=v.dot(d);if(t>0&&t<best&&v.lengthSq()-t*t<2){best=t;zc=i}}
+tracer(mp,o.clone().addScaledVector(d,best),w.c);hl.forEach(h=>{if(h.t<=best||w.pierce){const ep=h.e.g.position.clone();hurt(h.e,w.dmg);if(w.exp||w.chain)modFx(w,ep,h.e)}});if(zc>=0)zap(zc)}}
+function zap(i){burst(new T.Vector3(crys[i].x,2,-98),crys[i].c,25,6);if(i==SEQ[cprog]){cprog++;crys[i].l.intensity=4;crys[i].g.children[0].material.emissiveIntensity=4;tone('sine',500+cprog*200,500+cprog*200,.5,.1);
+if(cprog==3){doors[1].open=1;ch=5;mi=10;arch.on=1;arch.g.visible=true;spawn('wraith',0,-118);banner('ACT III – THE CORE');cp.set(0,0,-102);obj('Enter the Core and read the Warden’s archive');say('Singh','The lock is open. Something in there is still transmitting.',7000)}if(0){say('Singh','The lock is open! Core’s straight ahead – brace yourselves.')}}
+else{cprog=0;crys.forEach(c=>{c.l.intensity=.8;c.g.children[0].material.emissiveIntensity=1.4});dmg(8);say('Reyes','Wrong note – it discharged! Check the log order (L).')}}
+function pulse(){if(pcd>0||!started)return;pcd=8;tone('sine',300,40,.8,.15);const m=new T.Mesh(new T.SphereGeometry(1,24,16),new T.MeshBasicMaterial({color:0x38e8ff,transparent:true,opacity:.35,wireframe:true}));m.position.set(P.x,1,P.z);sc.add(m);fx.push({m,s:15,l:.6,t:.6});
+for(const e of enemies.slice())if(e.g.position.distanceTo(P)<16){e.stun=3;hurt(e,e.boss?30:45)}bolts.forEach(b=>sc.remove(b.m));bolts.length=0}
+function dash(){if(dcd>0||!started)return;dcd=2;const f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-jy||(keys.KeyA||keys.KeyD||jx?0:1),s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+jx,sy=Math.sin(yaw),cy=Math.cos(yaw);vel.addScaledVector(new T.Vector3(-f*sy+s*cy,0,-f*cy-s*sy).normalize(),22);noise(.25,2000,.08)}
+function near(){let b=null,bd=3.3;for(const q of pts)if(q.on&&!q.got){const d=Math.hypot(P.x-q.x,P.z-q.z);if(d<bd){bd=d;b={k:'i',o:q}}}for(const s of shards)if(!s.got&&mi>=2){const d=Math.hypot(P.x-s.x,P.z-s.z);if(d<bd){bd=d;b={k:'s',o:s}}}
+if(ch==1)for(const p of pylons){const d=Math.hypot(P.x-p.x,P.z-p.z);if(d<bd){bd=d;b={k:'p',o:p}}}if(ch==6)for(const q of terms){const d=Math.hypot(P.x-q.x,P.z+122);if(d<bd){bd=d;b={k:'t',o:q}}}return b}
+const LG=['LOG 1 – “Containment breach. The Warden has taken the lower decks. We are not the invaders. We are the cargo.”','LOG 2 – “The seals answer only to the old order of lights: BLUE, then RED, then YELLOW, then GREEN.”','LOG 3 – “The Warden feeds on signal. Every call we send wakes it further. Silence it at the Core.”'];
+function interact(){const n=near();if(!n||!started)return;tone('sine',700,900,.15,.06);if(n.k=='t'){endScene(n.o.e);return}if(n.k=='i'){n.o.got=1;n.o.g.visible=false;n.o.fn();return}
+if(n.k=='s'){n.o.got=1;sc.remove(n.o.g);got++;LOGS.push(LG[n.o.id]);say('DATA',LG[n.o.id],9000);
+if(got==1){say('Reyes','Contacts! Drones launching from the wreck!');spawn('drone',-16,5);spawn('drone',10,-5);spawn('drone',0,-8)}if(got==2)spawn('drone',-4,-30);
+obj(got<3?'Recover 3 data shards ('+got+'/3)':'');if(got==3){mi=3;obj('Examine the survivor pod beside the wreck');pod.on=1;pod.g.visible=true;say('Reyes','Log 3 mentions a survivor. Check the escape pod by the wreck.',7000)}if(0){ch=1;prog=0;obj('Decode the glyph order at the pylons (Log 2 – press L)');setTimeout(()=>say('Reyes','Pylons by the hull gate. Follow the order from that log.'),9500)}}
+else{const o=n.o;if(o.c==[2,0,3,1][prog]){prog++;o.o.material.emissiveIntensity=3;tone('sine',800,800,.3,.08);if(prog==4){doors[0].open=1;ch=2;mi=5;spawn('reaver',0,-40);obj('Enter the hull');cp.set(0,0,-56);say('Singh','Gate’s opening! Weapons hot, we’re going in.')}}
+else{prog=0;pylons.forEach(p=>p.o.material.emissiveIntensity=.25);dmg(10);say('Reyes','Wrong order, the grid zapped you. Check Log 2 (L).')}}}
+const anims=[],fogT=new T.Color(),pts=[],nodes=[];let nodeN=0;
+const bn=document.createElement('div');bn.style.cssText='position:fixed;top:28%;width:100%;text-align:center;font-size:30px;letter-spacing:.4em;color:#38e8ff;opacity:0;transition:opacity 1s;pointer-events:none;text-shadow:0 0 12px #000';document.body.appendChild(bn);
+function banner(t){bn.textContent=t;bn.style.opacity=1;setTimeout(()=>bn.style.opacity=0,3500)}
+function pt(x,z,col,lab,fn,on){const g=new T.Group();g.add(new T.Mesh(new T.CylinderGeometry(.35,.5,1.2,14),hullM));const o=new T.Mesh(new T.SphereGeometry(.42,16,12),M(col,.2,.2,2.5,col));o.position.y=1;g.add(o);g.position.set(x,.6,z);g.visible=!!on;sc.add(g);anims.push(d=>{o.position.y=1+Math.sin(tm*2+x)*.12});const q={x,z,lab,fn,g,got:0,on:!!on};pts.push(q);return q}
+const PODT='PILOT: I am Ilun, last pilot of the Tenebra. The Sleepers begged us to carry them out of a war. The Warden swore to keep the silence. Then your signals found us.',ARCT='ARCHIVE: I was built to guard their sleep. Your signals sound like the war that hunted them. I will end the noise, the only way I know how.';
+const pod=pt(12,2,0x38e8ff,'examine the survivor pod',()=>{ch=1;prog=0;mi=4;LOGS.push(PODT);say('PILOT',PODT,11000);obj('Decode the glyph order at the pylons (Log 2, press L)');spawn('stalker',-8,-4);spawn('stalker',24,-6)},0);
+[[-30,-82],[30,-90],[-26,-100]].forEach(([x,z])=>nodes.push(pt(x,z,0x30ff80,'restore the power node',()=>{nodeN++;burst(new T.Vector3(x,1.5,z),0x30ff80,30,6);spawn('drone',x*.5,z+4);if(nodeN==3){mi=8;obj('Destroy the Sentinel');say('Reyes','Power is back, and so is something huge: the Sentinel!');spawn('sentinel',0,-96)}else{obj('Restore hull power: activate 3 power nodes ('+nodeN+'/3)');say('Reyes','Node '+nodeN+' online. Defence drones are waking!')}},0)));
+const arch=pt(0,-111,0xff40d0,'read the Warden’s archive',()=>{mi=11;LOGS.push(ARCT);say('ARCHIVE',ARCT,14000);obj('Descend to the Core and stop the Warden')},0);
+[[28,-20,'ECHO: Wall glyphs. The crew carved the names of the Sleepers here, hundreds of them.'],[-30,-10,'ECHO: Scorched tools and a child’s toy. Whatever fell here was carrying families.'],[-34,30,'ECHO: A beacon pulsing in a slow rhythm. It is not an attack signal. It is a lullaby.'],[-38,-70,'ECHO: A hull plaque: TENEBRA, vessel of refuge. Not a warship.'],[38,-78,'ECHO: Rows of sleeper pods, frost on every lid. They are still breathing.']].forEach(([x,z,t])=>pt(x,z,0xffa020,'read the echo glyphs',()=>{LOGS.push(t);say('ECHO',t,9000)},1));
+function deco(g,type){const A={boss:0xff2040,sentinel:0x38a8ff,drone:0xff3050,stalker:0xff9020,reaver:0xff6a20,wraith:0xb050ff}[type],em=M(A,.2,0,2.5,A),dk=M(0x0e1218,.25,.95),pm=M(0x3a2a5a,.3,.9),ad=(m,x,y,z,rx,rz)=>{m.position.set(x,y,z);m.rotation.x=rx||0;m.rotation.z=rz||0;g.add(m);return m},cq=(a,b,l)=>new T.Mesh(new T.CylinderGeometry(a,b,l,10),dk),qs=r=>new T.Mesh(new T.SphereGeometry(r,12,10),em);
+if(type=='drone'){for(let i=0;i<3;i++){const a=i*2.094;ad(cq(.02,.1,1),Math.sin(a)*.7,-.15,Math.cos(a)*.7,0,Math.sin(a)*.8)}ad(qs(.14),-.4,-.4,-.4);ad(qs(.14),.4,-.4,-.4);ad(new T.Mesh(new T.SphereGeometry(.5,12,8,0,6.3,0,1.2),pm),0,.1,0)}
+if(type=='stalker'){[-1,1].forEach(s=>{ad(cq(.12,.2,1.3),s*.5,-.9,0);ad(qs(.2),s*.5,-1.3,.1);ad(new T.Mesh(new T.SphereGeometry(.36,12,10),pm),s*.85,.75,0);ad(cq(.1,.1,.4),s*.35,-.4,.2,1.2)});ad(cq(.1,.12,1),.9,.3,.55,Math.PI/2);ad(qs(.12),.9,.3,1.05);ad(cq(.05,.05,.6),-.2,.7,-.5);ad(cq(.05,.05,.6),.2,.7,-.5)}
+if(type=='sentinel'){for(let i=0;i<3;i++){const r=new T.Mesh(new T.TorusGeometry(2.8+i*.4,.08,8,48),em);r.rotation.set(i,i*.6,0);g.add(r);anims.push(d=>{if(!g.parent)return false;r.rotation.x+=d*(.6+i*.3);r.rotation.y+=d*.4})}for(let i=0;i<4;i++){const o=qs(.28);g.add(o);anims.push(d=>{if(!g.parent)return false;const a=tm*1.2+i*1.57;o.position.set(Math.cos(a)*2.9,Math.sin(a*.7)*.8,Math.sin(a)*2.9)})}ad(cq(.25,.4,2.2),0,-.2,1.9,Math.PI/2)}
+if(type=='boss'){for(let i=0;i<8;i++){const pv=new T.Group(),s=new T.Mesh(new T.CylinderGeometry(0,.4,2.4,8),pm);s.position.set(3.3,0,0);s.rotation.z=-Math.PI/2;pv.add(s);pv.rotation.y=-i*.785;g.add(pv)}for(let i=0;i<4;i++){const o=qs(.45);g.add(o);anims.push(d=>{if(!g.parent)return false;const a=tm*.9+i*1.57;o.position.set(Math.cos(a)*5,Math.sin(a*1.3)*1.5,Math.sin(a)*5)})}const c=g.children[1];anims.push(d=>{if(!g.parent)return false;c.material.emissiveIntensity=2+Math.sin(tm*4)});const cr=new T.Mesh(new T.TorusGeometry(3.1,.12,8,60),em);cr.rotation.x=Math.PI/2;g.add(cr)}}
+let cine=0,ct=0,ci=0;const fig=[],orbs=[];let vessel=null,beam=null;
+const CAPS={1:[[0,'You overload the terminal. The Warden screams in a thousand borrowed voices.'],[6,'Light floods the hull. Singh drags you out: RUN!'],[11,'The Tenebra folds in on itself, and the basin turns white.'],[17,'Dawn. Team Halo watches the wreck burn out on the horizon.'],[24,'No answer will ever come from the silence. Earth sleeps safe, and never knows what it lost.']],2:[[0,'You feed the Warden’s beacon into the array. The jailer falls silent, listening.'],[6,'Gold light climbs every wall. The Sleepers wake, as people, not prisoners.'],[12,'The beam splits the clouds. Somewhere out there, someone hears it.'],[18,'A vessel descends, vast and quiet, a gold ring above the basin.'],[24,'First contact begins with a signal Team Halo chose to send.']]};
+function endScene(k){ended=2;cine=k;ct=0;ci=0;enemies.forEach(e=>sc.remove(e.g));enemies.length=0;bolts.forEach(b=>sc.remove(b.m));bolts.length=0;['bars','xh','obj','pr','boss'].forEach(i=>$(i).style.display='none');$('tc').style.display='none';document.exitPointerLock&&document.exitPointerLock();sc.fog.density=.008;
+for(let i=0;i<4;i++){const f=new T.Group(),fm=M(0x1b2530,.6,.2);f.add(new T.Mesh(new T.CylinderGeometry(.28,.3,1.3,10),fm));const h=new T.Mesh(new T.SphereGeometry(.22,12,10),fm);h.position.y=.9;f.add(h);f.position.set(-2.4+i*1.6,.65,-60);f.visible=false;sc.add(f);fig.push(f)}
+if(k==2){beam=new T.Mesh(new T.CylinderGeometry(1.2,2.2,220,24,1,true),new T.MeshBasicMaterial({color:0xffd070,transparent:true,opacity:0,fog:false,side:T.DoubleSide}));beam.position.set(0,110,-126);sc.add(beam);vessel=new T.Group();vessel.add(new T.Mesh(new T.SphereGeometry(5,24,18),M(0xffd070,.2,.8,1.2,0xffa020)));[0,1].forEach(i=>{const r=new T.Mesh(new T.TorusGeometry(10,.8,12,48),M(0xffd070,.2,.9,1.5,0xffa020));r.rotation.x=Math.PI/2+i*.3;vessel.add(r)});vessel.position.set(0,130,-40);sc.add(vessel);for(let i=0;i<10;i++){const o=new T.Mesh(new T.SphereGeometry(.35,12,10),M(0xfff0c0,.2,0,3,0xffe090));o.position.set(R()*16-8,2,-126+R()*10-5);sc.add(o);orbs.push(o)}}}
+function cineUpd(dt){ct+=dt;const C=CAPS[cine],T1=11;while(ci<C.length&&ct>=C[ci][0])say('EPILOGUE',C[ci++][1],5800);const fl=$('dm');fl.style.background=cine==1?'#fff':'#ffe9a0';fl.style.opacity=ct<9.5?0:ct<11?(ct-9.5)/1.5:Math.max(0,1-(ct-11.5)*.7);
+if(ct<T1){const a=ct*.22;cam.position.set(Math.sin(a)*14,3+ct*.35,-126+Math.cos(a)*14);cam.lookAt(0,5,-126);if(cine==1&&R()<dt*4)boom(new T.Vector3(R()*10-5,R()*6+1,-126+R()*10-5),3,0xffa040);if(cine==2){crys[0].l.color.setHex(0xffd070);crys[0].l.position.set(0,5,-124);crys[0].l.intensity=3+ct*.8;beam.material.opacity=Math.min(.6,ct/10);orbs.forEach((o,i)=>o.position.y=2+Math.max(0,ct-5)*(1.5+i*.2))}}
+else{cam.position.set(Math.sin(ct*.05)*6,2.2+Math.sin(ct*.1),14);cam.lookAt(0,cine==1?5:32,cine==1?-70:-40);fogT.setHex(cine==1?0xe08a5a:0xe8c870);sc.fog.color.lerp(fogT,dt*.4);sc.background.copy(sc.fog.color);sc.fog.density=.006;
+if(cine==1&&R()<dt*5)boom(new T.Vector3(R()*30-15,10+R()*6,-60-R()*40),4,0xffa040);
+if(cine==2){beam.material.opacity=Math.max(.15,.6-(ct-20)*.05);orbs.forEach(o=>o.position.y+=dt*4);vessel.position.y=130-Math.min(1,(ct-T1)/16)*85;vessel.rotation.y+=dt*.3}
+const w=Math.min(1,Math.max(0,(ct-T1-3)/12));fig.forEach(f=>{f.visible=ct>T1+3;f.position.z=-60+w*60})}
+for(let i=fx.length-1;i>=0;i--){const q=fx[i];q.l-=dt;if(!q.line){const kk=1-q.l/q.t;q.m.scale.setScalar(.2+kk*q.s);q.m.material.opacity=Math.max(0,.8*(1-kk))}if(q.l<=0){sc.remove(q.m);fx.splice(i,1)}}
+for(let i=0;i<NP;i++){if(pl[i]>0){pl[i]-=dt;pv[i*3+1]-=6*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]=Math.max(.05,pp[i*3+1]+pv[i*3+1]*dt);pp[i*3+2]+=pv[i*3+2]*dt;const kk=Math.max(0,pl[i]);pc[i*3]=pcol[i*3]*kk;pc[i*3+1]=pcol[i*3+1]*kk;pc[i*3+2]=pcol[i*3+2]*kk}}pg.attributes.position.needsUpdate=pg.attributes.color.needsUpdate=true;
+for(let i=anims.length-1;i>=0;i--)if(anims[i](dt)===false)anims.splice(i,1);tm+=dt;
+if(ct>31){const k=cine;cine=0;fl.style.opacity=0;fl.style.background='';win(k)}}
+let aim=0,fov=75,menu=0,cores=0;
+const out=(t,x,z)=>{spawn(t,x,z);enemies[enemies.length-1].out=1};
+[[-62,50],[64,40],[-70,-20],[70,-60],[-60,-50],[60,70],[-75,70],[76,10]].forEach(([x,z],i)=>{out(i%2?'stalker':'drone',x,z);out('drone',x+5,z+4)});
+for(let i=0;i<70;i++){const x=R()*184-92,z=R()*140-55;if(Math.abs(x)<8&&z>-10)continue;if(Math.abs(x)<14&&z<-35)continue;rock(x,z,.8+R()*2.8)}
+[-62,-106].forEach(z=>[-1,1].forEach(s=>{const b=new T.Mesh(new T.BoxGeometry(52,14,2),wallM);b.position.set(s*71,7,z);sc.add(b)}));
+function alcove(x,z,fa){for(let i=0;i<9;i++){const a=fa+.7+i*(Math.PI*2-1.4)/8;rock(x+Math.cos(a)*5.5,z+Math.sin(a)*5.5,2.3)}}
+function coreFn(x,z){return ()=>{cores++;burst(new T.Vector3(x,1.5,z),0xb050ff,40,7);spawn('drone',x+3,z+6);spawn('drone',x-3,z+6);enemies.slice(-2).forEach(e=>e.out=1);say('Reyes','Alien tech core scanned! It is rewriting your weapon systems.',5000);coreMenu()}}
+[[-80,24,0],[82,-28,Math.PI],[-39,-92,0]].forEach(([x,z,fa])=>{alcove(x,z,fa);pt(x,z,0xb050ff,'scan the alien tech core',coreFn(x,z),1)});
+const up=document.createElement('div');up.style.cssText='position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;text-align:center;z-index:5';document.body.appendChild(up);
+function coreMenu(){menu=1;document.exitPointerLock&&document.exitPointerLock();let h='<div><h1>ALIEN TECH CORE</h1><p>Install one upgrade ('+cores+'/3 cores scanned)</p>';W.forEach((w,i)=>[['exp','Explosive Plasma',1],['chain','Chain Lightning',2]].forEach(([k,n,m])=>{h+='<button '+(w[k]?'disabled style="opacity:.4"':'')+' onclick="inst('+i+','+m+')">'+w.n+' + '+n+'</button><br>'}));up.innerHTML=h+'</div>';up.style.display='flex'}
+function inst(i,m){W[i][m==1?'exp':'chain']=1;sel(i);menu=0;up.style.display='none';say('Reyes',W[i].n+' upgraded with '+(m==1?'explosive plasma rounds':'chain lightning')+'.',6000);try{const p=ren.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}}
+function modFx(w,ep,he){if(w.exp){boom(ep,2.5,0xff8030);enemies.slice().forEach(e=>{if(e!==he&&e.g.position.distanceTo(ep)<5)hurt(e,w.dmg*.8)});shake=Math.max(shake,.1)}if(w.chain){let from=ep.clone(),left=3;enemies.slice().sort((a,b)=>a.g.position.distanceTo(ep)-b.g.position.distanceTo(ep)).forEach(e=>{if(left>0&&e!==he&&e.g.position.distanceTo(ep)<14){tracer(from,e.g.position.clone(),0x80c0ff);burst(e.g.position,0x80c0ff,10,5);hurt(e,w.dmg*.7);from=e.g.position.clone();left--}})}}
+addEventListener('contextmenu',e=>e.preventDefault());const ab=document.createElement('div');ab.className='tb';ab.dataset.a='a';ab.style.cssText='right:200px;bottom:170px';ab.textContent='AIM';$('tc').appendChild(ab);
+const terms=[];function finale(){ch=6;mi=12;cp.set(0,0,-118);obj('FINAL CHOICE – use a terminal: Destroy the Core (red) or Broadcast the Alien Signal (gold)');say('Singh','The Warden’s core is exposed. Two terminals are still live: one overloads the core and ends everything, the other broadcasts the ship’s distress signal to the stars. Your call, Commander.',14000);[[-6,0xff3040,'Overload and DESTROY the Core',1],[6,0xffd030,'BROADCAST the alien signal',2]].forEach(([x,c,n,e])=>{const g=new T.Group();g.add(new T.Mesh(new T.CylinderGeometry(.6,.9,2.2,18),hullM));const o=new T.Mesh(new T.SphereGeometry(.6,20,16),M(c,.2,.2,3,c));o.position.y=1.6;g.add(o);g.position.set(x,1.1,-122);g.traverse(q=>q.castShadow=true);sc.add(g);terms.push({x,n,e,o})});crys[0].l.color.setHex(0xff3040);crys[0].l.position.set(-6,3,-122);crys[0].l.intensity=3;crys[1].l.color.setHex(0xffd030);crys[1].l.position.set(6,3,-122);crys[1].l.intensity=3}
+function win(k){ended=1;document.exitPointerLock&&document.exitPointerLock();if(k==2){$('ov').style.display='flex';$('ov').innerHTML='<div><h1>ENDING B – FIRST CONTACT</h1><p>You feed the Warden’s own beacon into the wreck’s array. Every light in the hull turns the same pale gold, and the sleepers wake as people, not prisoners.</p><p>The ship’s owners answer within the hour. Not with weapons, but with an apology and an invitation. Humanity’s first conversation with the stars begins with Team Halo’s signal.</p><p><b>CAMPAIGN COMPLETE</b></p><button onclick="location.reload()">PLAY AGAIN</button></div>';return}$('ov').style.display='flex';$('ov').innerHTML='<div><h1>ENDING A – SILENCE</h1><p>You overload the terminal and the Warden’s core collapses. The hull falls silent. Singh pulls a final transmission: the craft is a prison ship, and its cargo is a sleeping people sentenced for refusing a war. The Warden was their jailer.</p><p>The sleepers never wake and the ship goes dark for good. Earth is safe tonight, but the first answer from the stars dies with the wreck. Reyes keeps the last log. Some silences are a choice.</p><p><b>CAMPAIGN COMPLETE</b></p><button onclick="location.reload()">PLAY AGAIN</button></div>'}
+function sel(i){cw=i;guns.forEach((g,k)=>g.visible=k==i)}sel(0);
+// input
+function start(){if(started)return;started=1;$('ov').style.display='none';ambient();try{const p=ren.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(e){}
+setTimeout(()=>say('Reyes','Commander, the crash site is dead ahead. Scanners show data shards scattered around the wreck.',7000),800)}
+$('go').onclick=()=>{start();banner('ACT I – THE CRASH SITE')};
+ren.domElement.addEventListener('mousedown',e=>{drag=1;if(started&&!document.pointerLockElement){try{const p=ren.domElement.requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch(x){}}if(e.button==0)firing=1;if(e.button==2)aim=1});
+addEventListener('mouseup',e=>{drag=0;if(e.button==2)aim=0;else firing=0});addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('mousemove',e=>{if(!started||ended)return;if(document.pointerLockElement||drag){const sn=aim?.5:1;yaw-=e.movementX*.0022*sn;pitch=cl(pitch-e.movementY*.0022*sn,-1.4,1.4)}});
+addEventListener('keydown',e=>{keys[e.code]=1;if(!started)return;if(e.code=='Digit1')sel(0);if(e.code=='Digit2')sel(1);if(e.code=='Digit3')sel(2);if(e.code=='KeyE')interact();if(e.code=='KeyQ')pulse();if(e.code=='ShiftLeft')dash();if(e.code=='KeyL')say('LOGS',LOGS.length?LOGS.join('<br>'):'No logs yet.',12000)});
+addEventListener('keyup',e=>keys[e.code]=0);
+const touch='ontouchstart' in window||navigator.maxTouchPoints>0;let jid=null,lid=null,jo,lo;
+if(touch){$('tc').style.display='block';
+document.addEventListener('touchstart',e=>{if(!started)return;for(const t of e.changedTouches){const a=t.target.dataset&&t.target.dataset.a;
+if(a){e.preventDefault();if(a=='f')firing=1;if(a=='d')dash();if(a=='p')pulse();if(a=='u')interact();if(a=='w')sel((cw+1)%3);if(a=='a')aim=!aim;continue}
+if(t.clientX<innerWidth/2&&jid===null){jid=t.identifier;jo=[t.clientX,t.clientY]}else if(lid===null&&t.clientX>=innerWidth/2){lid=t.identifier;lo=[t.clientX,t.clientY]}}},{passive:false});
+document.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){if(t.identifier==jid){jx=cl((t.clientX-jo[0])/50,-1,1);jy=cl((t.clientY-jo[1])/50,-1,1)}
+if(t.identifier==lid){yaw-=(t.clientX-lo[0])*.006;pitch=cl(pitch-(t.clientY-lo[1])*.006,-1.4,1.4);lo=[t.clientX,t.clientY]}}},{passive:false});
+const te=e=>{for(const t of e.changedTouches){if(t.identifier==jid){jid=null;jx=jy=0}if(t.identifier==lid)lid=null;if(t.target.dataset&&t.target.dataset.a=='f')firing=0}};
+document.addEventListener('touchend',te);document.addEventListener('touchcancel',te)}
+// update
+function upd(dt){tm+=dt;
+let f=(keys.KeyW?1:0)-(keys.KeyS?1:0)-jy,s=(keys.KeyD?1:0)-(keys.KeyA?1:0)+jx;const sy=Math.sin(yaw),cy=Math.cos(yaw);let mx=-f*sy+s*cy,mz2=-f*cy-s*sy;const ln=Math.hypot(mx,mz2);if(ln>1){mx/=ln;mz2/=ln}
+vel.x+=mx*42*dt;vel.z+=mz2*42*dt;vel.multiplyScalar(1-6*dt);const oz=P.z;P.x+=vel.x*dt;P.z+=vel.z*dt;
+for(const c of cols){const dx=P.x-c.x,dz=P.z-c.z,d=Math.hypot(dx,dz);if(d<c.r+.5){P.x=c.x+dx/d*(c.r+.5);P.z=c.z+dz/d*(c.r+.5)}}
+for(const d of doors)if(P.z<d.z+1.8&&P.z>d.z-1.8&&(Math.abs(P.x)>4.2||d.d.position.y<6))P.z=oz;
+const xb=P.z<-60?45:95;P.x=cl(P.x,-xb,xb);P.z=cl(P.z,-135,90);
+const spd=Math.hypot(vel.x,vel.z);bobT+=spd*dt*1.4;const sb=Math.sin(bobT);if(spd>2&&sb<0&&lastStep>=0){noise(.09,350,.06);tone('sine',90,50,.08,.05)}lastStep=sb;
+for(let i=anims.length-1;i>=0;i--)if(anims[i](dt)===false)anims.splice(i,1);fogT.setHex(P.z>-62?0x0c1626:P.z>-106?0x1a0c30:0x30081a);sc.fog.color.lerp(fogT,dt*1.5);sc.background.copy(sc.fog.color);if(mi==1&&Math.hypot(P.x-20,P.z-12)<14){mi=2;obj('Recover 3 data shards (0/3)');say('Reyes','That is no ordinary hull. Scanners show three data shards scattered around the wreck.',7000)}shake=Math.max(0,shake-dt*1.5);cam.position.set(P.x+(R()-.5)*shake*.3,1.7+sb*.04*Math.min(1,spd/6)+(R()-.5)*shake*.3,P.z);cam.rotation.set(pitch,yaw,0);
+moon.position.set(P.x-30,60,P.z+20);moon.target.position.set(P.x,0,P.z);
+rec=Math.max(0,rec-dt*8);const ak=aim?1:0;fov+=((aim?(cw==2?32:48):75)-fov)*Math.min(1,dt*12);if(Math.abs(cam.fov-fov)>.05){cam.fov=fov;cam.updateProjectionMatrix()}gun.position.set((.26+Math.cos(bobT*.5)*.004)*(1-ak),(-.25+sb*.006)*(1-ak)-.17*ak,-.55+rec*.07+ak*.1);gun.rotation.x=rec*.05;
+if(fl2>0&&(fl2-=dt)<=0){flash.visible=false}flashL.intensity=fl2>0?3:0;mz.getWorldPosition(flashL.position);
+heat=Math.max(0,heat-(over?30:24)*dt);if(over&&heat<35)over=0;if(firing&&!over&&tm>nextS)shoot();
+pcd=Math.max(0,pcd-dt);dcd=Math.max(0,dcd-dt);hp=Math.min(100,hp+1.2*dt);$('dm').style.opacity=Math.max(0,$('dm').style.opacity-dt*1.5);
+$('hp').style.width=hp+'%';$('ht').style.background=over?'#f33':'#ff9d3c';$('ht').style.width=heat+'%';
+$('st').textContent=W[cw].n+(W[cw].exp?' +EXP':'')+(W[cw].chain?' +CHAIN':'')+'  |  PULSE '+(pcd>0?pcd.toFixed(0)+'s':'READY')+'  |  DASH '+(dcd>0?'…':'READY');
+const nr=near();$('pr').textContent=nr?(nr.k=='s'?(touch?'USE':'E')+' – scan data shard':nr.k=='i'?(touch?'USE':'E')+' - '+nr.o.lab:nr.k=='t'?(touch?'USE':'E')+' – '+nr.o.n:(touch?'USE':'E')+' – touch the '+PN[nr.o.c]+' pylon'):'';
+fireL.intensity=2+Math.sin(tm*17)*.5+R()*.4;fb.scale.setScalar(1+Math.sin(tm*13)*.15);
+amb.forEach((m,i)=>m.material.emissiveIntensity=1.1+Math.sin(tm*1.5+i)*.5);mists.forEach((m,i)=>{m.position.x+=Math.sin(tm*.1+i)*dt*.8;m.rotation.z+=dt*.02});
+shards.forEach(s=>{s.g.rotation.y+=dt*2;s.g.children[0].position.y=Math.sin(tm*2+s.id)*.2});
+doors.forEach(d=>{if(d.open&&d.d.position.y<15)d.d.position.y+=dt*4;d.r.rotation.z+=dt*.5});
+if(ch==4)crys.forEach((c,i)=>{c.g.rotation.y+=dt;if(c.l.intensity>.8)c.l.intensity=Math.max(.8,c.l.intensity-dt*.2)});
+for(let i=picks.length-1;i>=0;i--){const m=picks[i];m.position.y=.6+Math.sin(tm*3)*.1;if(Math.hypot(m.position.x-P.x,m.position.z-P.z)<1.6){hp=Math.min(100,hp+25);tone('sine',500,1000,.2,.06);sc.remove(m);picks.splice(i,1)}}
+if(ch==2&&!inner&&P.z<-68){inner=1;mi=6;banner('ACT II – THE HULL');obj('Clear the hull');say('Commander','Contacts everywhere. Hold the line!');[[-20,-82],[15,-84],[0,-90],[-12,-86]].forEach(p=>spawn('drone',p[0],p[1]));spawn('stalker',18,-80);spawn('stalker',-18,-78)}
+if(ch==2&&inner&&!sent&&!enemies.some(e=>!e.out)){sent=1;mi=7;obj('Restore hull power: activate 3 power nodes (0/3)');cp.set(0,0,-76);nodes.forEach(n=>{n.on=1;n.g.visible=true});say('Reyes','Hull clear. The ship is dark. Find the three power nodes and bring it online.',8000)}if(0){say('Reyes','Hull clear… wait. Something huge is waking up – the Sentinel!');spawn('sentinel',0,-96)}
+if(ch==5&&arch.got&&!bossOn&&P.z<-114){bossOn=1;banner('THE WARDEN');spawn('boss',0,-128);obj('Destroy the Warden');say('The Warden','YOU CALLED. NOW YOU WILL SLEEP.',5000)}
+let boss=null;
+for(const e of enemies){const p=e.g.position,dx=P.x-p.x,dz=P.z-p.z,d=Math.hypot(dx,dz)||1;e.t+=dt;e.g.scale.lerp(new T.Vector3(1,1,1),.2);if(e.boss)boss=e;
+if(e.type=='boss'){e.g.children[2].rotation.z+=dt*e.g.children[2].userData.s;e.g.children[3].rotation.z+=dt*e.g.children[3].userData.s}
+if(d>60&&!e.boss)continue;if(e.type=='wraith'&&(e.tp=(e.tp||0)+dt)>4){e.tp=0;burst(p,0xb050ff,25,6);const ta=R()*6.28;p.x=cl(P.x+Math.cos(ta)*14,-94,94);p.z=cl(P.z+Math.sin(ta)*14,-134,88);burst(p,0xb050ff,25,6)}if(e.stun>0){e.stun-=dt;continue}
+const want=e.type=='boss'?18:e.boss?14:e.type=='drone'?11:7,mv=d>want?1:d<want-3?-1:0,sp2=e.type=='boss'?2.2:e.boss?3:e.type=='drone'?4:5,sd=Math.sin(e.t*1.3+e.ph)*.6;
+p.x=cl(p.x+(dx/d*mv-dz/d*sd)*sp2*dt,-94,94);p.z=cl(p.z+(dz/d*mv+dx/d*sd)*sp2*dt,-134,88);p.y=e.y+Math.sin(e.t*2+e.ph)*.4;e.g.rotation.y=Math.atan2(dx,dz);
+e.cd-=dt;if(e.cd<=0&&d<50){const ph=e.type=='boss'?(e.hp<300?3:e.hp<600?2:1):1;e.cd=e.type=='boss'?[1.5,1.5,1,.75][ph]:e.boss?1.6:e.type=='drone'?2.2:1.1;const n=e.type=='boss'?[1,3,5,7][ph]:e.boss?3:1;
+for(let i=0;i<n;i++){const t=new T.Vector3(P.x,1.4,P.z).sub(p).normalize();t.x+=(i-(n-1)/2)*.1+(R()-.5)*.04;t.y+=(R()-.5)*.04;t.z+=(R()-.5)*.04;bolt(p.clone(),t.normalize(),e.boss?24:20)}tone('sawtooth',300,100,.1,.03)}
+if(e.type=='boss'){if(e.hp<600&&!e.p2){e.p2=1;roar();say('Singh','It’s enraged and calling drones!');[-15,15,0].forEach(x=>spawn('drone',x,-112))}if(e.hp<300&&!e.p3){e.p3=1;roar();say('Okafor','It’s unstable! Keep moving!');spawn('stalker',-14,-110);spawn('stalker',14,-110)}}}
+$('bh').style.width=boss?boss.hp/boss.max*100+'%':'100%';if(!boss)$('boss').style.display='none';
+for(let i=bolts.length-1;i>=0;i--){const b=bolts[i];b.m.position.addScaledVector(b.v,dt);b.l-=dt;
+if(Math.hypot(b.m.position.x-P.x,b.m.position.z-P.z)<.8&&Math.abs(b.m.position.y-1.4)<1.2){dmg(8);b.l=0;burst(b.m.position,0xff4060,8,4)}
+if(b.l<=0){sc.remove(b.m);bolts.splice(i,1)}}
+BL.forEach((l,i)=>{if(bolts[i]){l.position.copy(bolts[i].m.position);l.intensity=3}else l.intensity=0});
+for(let i=fx.length-1;i>=0;i--){const q=fx[i];q.l-=dt;if(!q.line){const k=1-q.l/q.t;q.m.scale.setScalar(.2+k*q.s);q.m.material.opacity=Math.max(0,.8*(1-k))}if(q.l<=0){sc.remove(q.m);fx.splice(i,1)}}
+for(let i=0;i<NP;i++){if(pl[i]>0){pl[i]-=dt;pv[i*3+1]-=6*dt;pp[i*3]+=pv[i*3]*dt;pp[i*3+1]=Math.max(.05,pp[i*3+1]+pv[i*3+1]*dt);pp[i*3+2]+=pv[i*3+2]*dt;const k=Math.max(0,pl[i]);pc[i*3]=pcol[i*3]*k;pc[i*3+1]=pcol[i*3+1]*k;pc[i*3+2]=pcol[i*3+2]*k}}
+pg.attributes.position.needsUpdate=pg.attributes.color.needsUpdate=true}
+let last=performance.now();
+(function loop(){requestAnimationFrame(loop);const n=performance.now(),dt=Math.min((n-last)/1000,.05);last=n;if(started&&!ended&&!menu)upd(dt);if(cine)cineUpd(dt);ren.render(sc,cam)})();
+function demoEnd(){ended=1;document.exitPointerLock&&document.exitPointerLock();$('ov').style.display='flex';$('ov').innerHTML='<div><h1>END OF DEMO</h1><p>You cleared Act I and Act II: the crash site, the Reaver, the hull and the Sentinel. Whatever woke inside the Tenebra is still listening.</p><p>The full game adds <b>Act III – The Core</b>, two more bosses, the Warden, the final choice and two cinematic endings.</p><p style=\"font-size:12px;opacity:.7\">© 2026 alphazolozyro. All rights reserved.</p><button onclick=\"location.reload()\">PLAY AGAIN</button></div>'}
+</script></body></html>
