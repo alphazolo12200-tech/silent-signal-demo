@@ -2,7 +2,9 @@
 
 A 3D first-person sci-fi campaign about a crashed alien ship and what is still awake inside it. This is the **free demo** (Acts I and II). It runs in your browser, with nothing to install.
 
-**Play it:** open the GitHub Pages link of this repository (Settings → Pages → Deploy from branch → `main` / root).
+**Play it now:** https://alphazolo12200-tech.github.io/silent-signal-demo/
+
+**Get the full game:** https://alphazolozyro.itch.io/silent-signal
 
 ## The story
 
@@ -36,6 +38,11 @@ The full game adds Act III – The Core, more bosses, the Warden, a final choice
 - Use a desktop browser (Chrome, Edge or Firefox) for the best performance.
 - Click the game once so the mouse is captured. If it is not, hold a mouse button to look around.
 - Sound is generated in the browser, so turn your volume up a little.
+
+## Changelog
+
+- **v1.0.1:** Radio messages from your crew are now saved, so you can re-read them any time with **L**.
+- **v1.0:** First release (Acts I–II).
 
 ## Run it locally
 
