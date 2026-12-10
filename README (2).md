@@ -53,3 +53,5 @@ Open `index.html` in a modern browser. An internet connection is needed once to 
 © 2026 alphazolozyro. All rights reserved.
 
 *Silent Signal*, including its code, story, characters, names, visuals, audio design and all other original content, is the property of its creator. This demo is provided for personal, non-commercial play and evaluation only. You may not copy, redistribute, resell, modify, reverse engineer or reuse any part of this game, its code or its assets without prior written permission. Third-party libraries remain the property of their respective owners and are used under their own licences (three.js is released under the MIT licence).
+
+
